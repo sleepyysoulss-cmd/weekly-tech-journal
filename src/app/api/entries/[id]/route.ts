@@ -1,8 +1,6 @@
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { entries } from "@/db/schema";
+import { getEntry, patchEntry, removeEntry } from "@/lib/entries";
 import { idSchema, updateEntrySchema } from "@/lib/validation";
-import { fail, ok, serverError, validationError } from "@/lib/api";
+import { fail, limited, ok, readJson, serverError, validationError, PUBLIC_CACHE } from "@/lib/api";
 import { requireWriteToken } from "@/lib/auth";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -12,10 +10,10 @@ export async function GET(_req: Request, { params }: Ctx) {
     const id = idSchema.safeParse((await params).id);
     if (!id.success) return validationError(id.error);
 
-    const [row] = await db.select().from(entries).where(eq(entries.id, id.data));
+    const row = await getEntry(id.data);
     if (!row) return fail(404, "NOT_FOUND", "Entry not found");
 
-    return ok(row);
+    return ok(row, 200, undefined, PUBLIC_CACHE);
   } catch (e) {
     return serverError(e);
   }
@@ -23,26 +21,21 @@ export async function GET(_req: Request, { params }: Ctx) {
 
 export async function PATCH(req: Request, { params }: Ctx) {
   try {
+    const tooMany = limited(req, "entries:write", 30);
+    if (tooMany) return tooMany;
     const denied = requireWriteToken(req);
     if (denied) return denied;
+
     const id = idSchema.safeParse((await params).id);
     if (!id.success) return validationError(id.error);
 
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
-      return fail(400, "VALIDATION_ERROR", "Request body must be valid JSON");
-    }
+    const json = await readJson(req);
+    if ("error" in json) return json.error;
 
-    const parsed = updateEntrySchema.safeParse(body);
+    const parsed = updateEntrySchema.safeParse(json.body);
     if (!parsed.success) return validationError(parsed.error);
 
-    const [row] = await db
-      .update(entries)
-      .set({ ...parsed.data, updatedAt: new Date() })
-      .where(eq(entries.id, id.data))
-      .returning();
+    const row = await patchEntry(id.data, parsed.data);
     if (!row) return fail(404, "NOT_FOUND", "Entry not found");
 
     return ok(row);
@@ -53,15 +46,15 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 export async function DELETE(req: Request, { params }: Ctx) {
   try {
+    const tooMany = limited(req, "entries:write", 30);
+    if (tooMany) return tooMany;
     const denied = requireWriteToken(req);
     if (denied) return denied;
+
     const id = idSchema.safeParse((await params).id);
     if (!id.success) return validationError(id.error);
 
-    const [row] = await db
-      .delete(entries)
-      .where(eq(entries.id, id.data))
-      .returning({ id: entries.id });
+    const row = await removeEntry(id.data);
     if (!row) return fail(404, "NOT_FOUND", "Entry not found");
 
     return ok({ id: row.id });

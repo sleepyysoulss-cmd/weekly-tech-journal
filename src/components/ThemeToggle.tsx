@@ -24,7 +24,10 @@ export function useTheme(): Theme | null {
   return useSyncExternalStore<Theme | null>(subscribe, getSnapshot, getServerSnapshot);
 }
 
-export const ThemeToggle: React.FC<{ className?: string }> = ({ className = '' }) => {
+export const ThemeToggle: React.FC<{ className?: string; variant?: 'switch' | 'icon' }> = ({
+  className = '',
+  variant = 'switch',
+}) => {
   const theme = useTheme();
 
   // In development, React Strict Mode's remount resets <html> to the attributes
@@ -59,6 +62,20 @@ export const ThemeToggle: React.FC<{ className?: string }> = ({ className = '' }
   };
 
   const isDark = theme === 'dark';
+
+  if (variant === 'icon') {
+    return (
+      <button
+        type="button"
+        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        onClick={toggle}
+        className={`inline-flex h-9 w-9 items-center justify-center rounded-full text-stone-700 transition-colors hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 cursor-pointer ${className}`}
+      >
+        {theme === null ? null : isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+      </button>
+    );
+  }
 
   return (
     <button

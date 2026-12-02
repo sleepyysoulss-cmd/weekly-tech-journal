@@ -4,9 +4,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #faf9f6;
-  --foreground: #1c1917;
-  --paper: #faf9f6; /* page background */
+  --background: #fafafa;
+  --foreground: #171717;
+  --paper: #fafafa; /* page background */
 }
 
 @theme inline {
@@ -15,6 +15,7 @@
   --color-paper: var(--paper);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display-family);
 }
 
 /*
@@ -63,7 +64,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 /* Smooth theme switch for surfaces and text (kept off images/transforms) */
@@ -72,4 +73,77 @@ html.theme-ready article,
 html.theme-ready header,
 html.theme-ready section {
   transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+/* ---------- Type ---------- */
+.font-display,
+.font-editorial-display,
+.font-editorial-serif {
+  font-family: var(--font-display-family), Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Story rings & helpers ---------- */
+.story-ring {
+  background: linear-gradient(45deg, #f59e0b 0%, #ef4444 45%, #8b5cf6 100%);
+}
+.story-ring-seen {
+  background: var(--color-stone-300);
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Keep the mobile bottom nav clear of the home indicator */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------- Motion (always in answer to something the reader did) ---------- */
+@keyframes heart-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  25% { transform: scale(1.15); opacity: 1; }
+  60% { transform: scale(0.95); opacity: 1; }
+  100% { transform: scale(1.05); opacity: 0; }
+}
+.heart-pop {
+  animation: heart-pop 0.8s ease-out forwards;
+}
+
+@keyframes like-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.like-bump {
+  animation: like-bump 0.3s ease-out;
+}
+
+@keyframes story-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.story-fill {
+  transform-origin: left;
+  animation: story-fill var(--story-duration, 7s) linear forwards;
+}
+
+@keyframes viewer-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+.viewer-in {
+  animation: viewer-in 0.18s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heart-pop, .like-bump, .viewer-in { animation: none; }
+  .story-fill { animation: none; transform: scaleX(1); }
+  html.theme-ready body, html.theme-ready article, html.theme-ready header, html.theme-ready section {
+    transition: none;
+  }
 }
