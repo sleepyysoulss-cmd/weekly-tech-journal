@@ -1,34 +1,29 @@
-import React from 'react';
-import { Layers } from 'lucide-react';
-import { Edition } from '@/types/journal';
+'use client';
+
+import { useState } from 'react';
+import type { Edition } from '@/types/journal';
 
 interface WeeklySummaryProps {
   summary: Edition['weeklySummary'];
 }
 
-export const WeeklySummary: React.FC<WeeklySummaryProps> = ({ summary }) => {
+export function WeeklySummary({ summary }: WeeklySummaryProps) {
+  const [open, setOpen] = useState(false);
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-10 shadow-xs">
-      <div className="flex items-center justify-between border-b border-zinc-100 pb-4 mb-6">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-white">
-            <Layers className="h-4 w-4" />
-          </div>
-          <div>
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500">
-              Editorial Synthesis
-            </span>
-            <h2 className="text-2xl font-serif font-bold text-zinc-900">
-              {summary.title}
-            </h2>
-          </div>
-        </div>
-        <span className="text-xs font-mono text-zinc-500">{summary.wordCount} words</span>
+    <section className="border-y border-stone-200 bg-white p-4 sm:rounded-2xl sm:border">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-2xl leading-none text-stone-900">The week in 150 words</h2>
+        <span className="shrink-0 text-xs text-stone-500">{summary.wordCount} words</span>
       </div>
-
-      <p className="font-serif text-lg text-zinc-800 leading-relaxed">
-        {summary.narrative}
-      </p>
+      <p className={`mt-2.5 text-sm leading-relaxed text-stone-700 ${open ? '' : 'line-clamp-4'}`}>{summary.narrative}</p>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="mt-1.5 text-sm font-medium text-stone-500 hover:text-stone-900 cursor-pointer"
+      >
+        {open ? 'Show less' : 'Read more'}
+      </button>
     </section>
   );
-};
+}

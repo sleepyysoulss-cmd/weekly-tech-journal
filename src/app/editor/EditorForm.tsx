@@ -85,6 +85,7 @@ export function EditorForm() {
   const [sources, setSources] = useState<SourceRow[]>([{ title: '', outlet: '', url: '' }]);
   const [images, setImages] = useState<{ file: File; url: string }[]>([]);
   const [status, setStatus] = useState<Status>(null);
+  const [saving, setSaving] = useState(false);
 
   /* ---------- images ---------- */
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -125,17 +126,17 @@ export function EditorForm() {
   /* ---------- submit ---------- */
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (saving) return;
     setStatus(null);
 
-    const fd = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     const text = (name: string) => String(fd.get(name) ?? '').trim();
 
     if (!(markdownValue ?? '').trim()) {
       setStatus({ kind: 'error', message: 'Please write the article body before submitting.' });
       return;
     }
-
-    const cleanTakeaways = takeaways.map((t) => t.trim()).filter(Boolean);
 
     const filledSources = sources.filter((s) => s.title.trim() || s.outlet.trim() || s.url.trim());
     if (filledSources.some((s) => !s.title.trim() || !s.url.trim())) {
@@ -146,28 +147,60 @@ export function EditorForm() {
       return;
     }
 
-    const payload = {
-      rank: Number(text('rank')),
-      category: text('category'),
-      title: text('title'),
-      subtitle: text('subtitle'),
-      author: {
-        name: text('authorName'),
-        role: text('authorRole'),
-        avatar: text('authorAvatar'),
-      },
-      content: markdownValue ?? '',
-      keyTakeaways: cleanTakeaways,
-      sources: filledSources.map((s) => ({
-        title: s.title.trim(),
-        outlet: s.outlet.trim(),
-        url: s.url.trim(),
-      })),
-      images: images.map(({ file }) => file.name),
-    };
-    const result = await createEntry(payload.title, payload.content);
-    setStatus({ kind: result.ok ? 'ok' : 'error', message: result.message });
-    
+    setSaving(true);
+    try {
+      // The first image becomes the cover. Upload it first, then save the entry with its URL.
+      let imageUrl: string | null = null;
+      if (images[0]) {
+        const body = new FormData();
+        body.set('file', images[0].file);
+        const res = await fetch('/api/editor/upload', { method: 'POST', body });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+          setStatus({
+            kind: 'error',
+            message: json?.error?.message ?? 'The cover image could not be uploaded.',
+          });
+          return;
+        }
+        imageUrl = json.data.url as string;
+      }
+
+      const result = await createEntry({
+        title: text('title'),
+        content: markdownValue ?? '',
+        subtitle: text('subtitle'),
+        category: text('category'),
+        author: text('authorName'),
+        authorRole: text('authorRole'),
+        authorAvatar: text('authorAvatar'),
+        imageUrl,
+        rank: text('rank') ? Number(text('rank')) : null,
+        takeaways: takeaways.map((t) => t.trim()).filter(Boolean),
+        sources: filledSources.map((s) => ({
+          title: s.title.trim(),
+          url: s.url.trim(),
+          outlet: s.outlet.trim(),
+        })),
+      });
+
+      setStatus({ kind: result.ok ? 'ok' : 'error', message: result.message });
+
+      if (result.ok) {
+        // Clear the form so the next story starts fresh.
+        form.reset();
+        images.forEach(({ url }) => URL.revokeObjectURL(url));
+        setImages([]);
+        setMarkdownValue('');
+        setSubtitle('');
+        setTakeaways(['']);
+        setSources([{ title: '', outlet: '', url: '' }]);
+      }
+    } catch {
+      setStatus({ kind: 'error', message: 'Something went wrong while saving. Please try again.' });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -496,9 +529,10 @@ export function EditorForm() {
             </button>
             <button
               type="submit"
-              className="flex-1 rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-stone-800 cursor-pointer"
+              disabled={saving}
+              className="flex-1 rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-stone-800 disabled:cursor-wait disabled:opacity-60 cursor-pointer"
             >
-              Submit article
+              {saving ? 'Saving…' : 'Submit article'}
             </button>
           </div>
         </form>

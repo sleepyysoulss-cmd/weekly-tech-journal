@@ -1,8 +1,6 @@
-import { desc } from "drizzle-orm";
-import { db } from "@/db";
-import { entries } from "@/db/schema";
+import { insertEntry, listEntries } from "@/lib/entries";
 import { createEntrySchema, listQuerySchema } from "@/lib/validation";
-import { fail, ok, serverError, validationError } from "@/lib/api";
+import { ok, readJson, serverError, validationError, limited, PUBLIC_CACHE } from "@/lib/api";
 import { requireWriteToken } from "@/lib/auth";
 
 export async function GET(req: Request) {
@@ -11,15 +9,14 @@ export async function GET(req: Request) {
     const parsed = listQuerySchema.safeParse(query);
     if (!parsed.success) return validationError(parsed.error);
 
-    const { limit, offset } = parsed.data;
-    const rows = await db
-      .select()
-      .from(entries)
-      .orderBy(desc(entries.createdAt))
-      .limit(limit)
-      .offset(offset);
-
-    return ok(rows, 200, { limit, offset });
+    const { rows, total } = await listEntries(parsed.data);
+    const { limit, offset, category, q, sort, view } = parsed.data;
+    return ok(
+      rows,
+      200,
+      { limit, offset, total, hasMore: offset + rows.length < total, category, q, sort, view },
+      PUBLIC_CACHE,
+    );
   } catch (e) {
     return serverError(e);
   }
@@ -27,20 +24,18 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const tooMany = limited(req, "entries:write", 30);
+    if (tooMany) return tooMany;
     const denied = requireWriteToken(req);
     if (denied) return denied;
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
-      return fail(400, "VALIDATION_ERROR", "Request body must be valid JSON");
-    }
 
-    const parsed = createEntrySchema.safeParse(body);
+    const json = await readJson(req);
+    if ("error" in json) return json.error;
+
+    const parsed = createEntrySchema.safeParse(json.body);
     if (!parsed.success) return validationError(parsed.error);
 
-    const [row] = await db.insert(entries).values(parsed.data).returning();
-    return ok(row, 201);
+    return ok(await insertEntry(parsed.data), 201);
   } catch (e) {
     return serverError(e);
   }

@@ -33,6 +33,31 @@ EDITOR_PASSCODE=choose-a-long-random-passcode
 - A successful unlock lasts 8 hours (httpOnly cookie). Changing the passcode signs everyone out.
 - The `/api/entries` write routes are separate and use `API_WRITE_TOKEN`.
 
+## Database changes
+
+The `entries` table gained `author_role` and `author_avatar` columns and three indexes (`created_at`, `category`, `rank`). Run this once against your Neon database **before deploying**:
+
+```bash
+npm run db:push
+```
+
+The new columns are nullable, so existing rows keep working.
+
+## Environment variables
+
+| Variable | Used for |
+|---|---|
+| `DATABASE_URL` | Neon connection string |
+| `API_WRITE_TOKEN` | Bearer token for `POST/PATCH/DELETE /api/entries` and `/api/upload` |
+| `EDITOR_PASSCODE` | Passcode for `/editor` |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob (cover image uploads) |
+
+The editor saves through the server directly, so it no longer needs `API_BASE_URL`.
+
+## Reader
+
+The home page is an Instagram-style feed: a ranked stories rail (tap for the full-screen viewer), topic chips, search (press `/`), likes and saved stories (stored in the browser), and a bottom nav on phones. It still reads from `src/data/mockEditions.ts`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

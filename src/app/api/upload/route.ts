@@ -1,35 +1,20 @@
-import { put } from "@vercel/blob";
 import { requireWriteToken } from "@/lib/auth";
-import { fail, ok, serverError } from "@/lib/api";
-
-const MAX_BYTES = 4 * 1024 * 1024; // Vercel functions reject bodies over ~4.5MB
-const EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
+import { fail, limited, ok, serverError } from "@/lib/api";
+import { storeCoverImage } from "@/lib/uploads";
 
 export async function POST(req: Request) {
   try {
+    const tooMany = limited(req, "upload", 20);
+    if (tooMany) return tooMany;
     const denied = requireWriteToken(req);
     if (denied) return denied;
 
-    const form = await req.formData();
-    const file = form.get("file");
-    if (!(file instanceof File)) {
-      return fail(400, "VALIDATION_ERROR", "Form field 'file' is required");
-    }
-    const ext = EXT[file.type];
-    if (!ext) {
-      return fail(400, "VALIDATION_ERROR", "Only jpeg, png, webp or gif images are allowed");
-    }
-    if (file.size > MAX_BYTES) {
-      return fail(400, "VALIDATION_ERROR", "Image must be 4MB or smaller");
-    }
+    const form = await req.formData().catch(() => null);
+    if (!form) return fail(400, "VALIDATION_ERROR", "Body must be multipart/form-data");
 
-    const blob = await put(`covers/${crypto.randomUUID()}.${ext}`, file, { access: "public" });
-    return ok({ url: blob.url }, 201);
+    const result = await storeCoverImage(form.get("file"));
+    if (!result.ok) return fail(400, "VALIDATION_ERROR", result.message);
+    return ok({ url: result.url }, 201);
   } catch (e) {
     return serverError(e);
   }
